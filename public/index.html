@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cursor 配置表单 Dashboard</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0c0f14;
+        --panel: #121822;
+        --line: #243044;
+        --txt: #e8eef8;
+        --muted: #8b9bb4;
+        --acc: #3d7eff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--txt);
+        display: grid;
+        grid-template-columns: 220px 1fr;
+        min-height: 100vh;
+      }
+      @media (max-width: 820px) {
+        body {
+          grid-template-columns: 1fr;
+        }
+        nav {
+          flex-direction: row;
+          flex-wrap: wrap;
+        }
+      }
+      aside {
+        border-right: 1px solid var(--line);
+        padding: 0.75rem;
+        background: #0e1219;
+      }
+      nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      nav button {
+        text-align: left;
+        padding: 0.45rem 0.55rem;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--txt);
+        cursor: pointer;
+        font-size: 0.88rem;
+      }
+      nav button.active {
+        border-color: #355a9a;
+        background: #182338;
+      }
+      main {
+        padding: 1rem 1.25rem 2rem;
+        overflow: auto;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.2rem;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin-bottom: 1rem;
+        max-width: 900px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+        margin-bottom: 0.75rem;
+      }
+      input[type="text"],
+      textarea,
+      select {
+        width: 100%;
+        max-width: 720px;
+        padding: 0.45rem 0.55rem;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: #0a0e14;
+        color: var(--txt);
+        font-size: 0.9rem;
+      }
+      textarea {
+        max-width: none;
+        width: 100%;
+        min-height: 140px;
+        font-family: ui-monospace, monospace;
+        font-size: 0.82rem;
+      }
+      label {
+        font-size: 0.8rem;
+        color: var(--muted);
+        display: block;
+        margin-bottom: 0.2rem;
+      }
+      .panel {
+        display: none;
+      }
+      .panel.on {
+        display: block;
+      }
+      button.primary {
+        padding: 0.4rem 0.85rem;
+        border-radius: 8px;
+        border: 1px solid #355a9a;
+        background: #1a2d4d;
+        color: var(--txt);
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.ghost {
+        padding: 0.4rem 0.65rem;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+        margin-bottom: 0.75rem;
+        background: var(--panel);
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+      }
+      @media (max-width: 900px) {
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      code {
+        color: #fbbf24;
+        font-size: 0.85em;
+      }
+      .err {
+        color: #f87171;
+        font-size: 0.85rem;
+      }
+      .ok {
+        color: #4ade80;
+        font-size: 0.85rem;
+      }
+      ul.compact {
+        margin: 0.25rem 0 0;
+        padding-left: 1.1rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <nav id="nav"></nav>
+    </aside>
+    <main>
+      <h1>Cursor 配置 — 表单化编辑</h1>
+      <p class="hint">
+        映射 Cursor 在磁盘上的公开配置面：项目 <code>.cursor/rules</code>、<code>.cursor/mcp.json</code>、<code>.cursor/skills</code>，用户级
+        <code>~/.cursor/mcp.json</code>、<code>~/.cursor/skills</code>、<code>settings.json</code>、<code>permissions.json</code>，以及仓库根
+        <code>AGENTS.md</code>。保存前会自动写 <code>.bak-时间戳</code> 备份（若文件已存在）。重启 Cursor 后部分项才生效。
+      </p>
+      <div class="row">
+        <div style="flex: 1; min-width: 240px">
+          <label for="root">工作区根目录（绝对路径）</label>
+          <input id="root" type="text" placeholder="/path/to/your/repo" />
+        </div>
+        <button class="primary" type="button" id="btnLoad">加载</button>
+      </div>
+      <p id="loadMsg" class="hint"></p>
+
+      <section class="panel on" id="p-overview">
+        <h2>总览</h2>
+        <pre id="overviewPre" style="white-space: pre-wrap; font-size: 0.8rem"></pre>
+      </section>
+
+      <section class="panel" id="p-rules">
+        <h2>项目 Rules（.mdc）</h2>
+        <div class="row">
+          <select id="ruleSelect"></select>
+          <button class="ghost" type="button" id="btnNewRule">新建 .mdc</button>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>description</label>
+            <input id="ruleDesc" type="text" />
+          </div>
+          <div>
+            <label>globs（文件匹配，空则只靠 alwaysApply）</label>
+            <input id="ruleGlobs" type="text" placeholder="**/*.ts" />
+          </div>
+        </div>
+        <label style="margin-top: 0.5rem"
+          ><input id="ruleAlways" type="checkbox" /> alwaysApply</label
+        >
+        <label style="margin-top: 0.75rem">正文（Markdown，不含 frontmatter）</label>
+        <textarea id="ruleBody"></textarea>
+        <div class="row" style="margin-top: 0.5rem">
+          <button class="primary" type="button" id="btnSaveRule">保存 Rule</button>
+          <span id="ruleMsg"></span>
+        </div>
+      </section>
+
+      <section class="panel" id="p-mcp-project">
+        <h2>项目 MCP（.cursor/mcp.json）</h2>
+        <p class="hint">
+          规范：<code>mcpServers</code> 下每个 key 为展示名；stdio 用 <code>command</code> + <code>args</code> + 可选
+          <code>env</code>；远端用 <code>url</code> + 可选 <code>headers</code> / <code>auth</code>。详见 README「规范摘要」与官方文档。
+        </p>
+        <div id="mcpProjCards"></div>
+        <div class="row">
+          <button class="ghost" type="button" id="btnMcpProjAdd">添加服务器</button>
+          <button class="ghost" type="button" id="btnMcpProjJson">从下方 JSON 同步到表单</button>
+          <button class="ghost" type="button" id="btnMcpProjForm">从表单同步到 JSON</button>
+        </div>
+        <label>原始 JSON（可与表单双向同步）</label>
+        <textarea id="mcpProjRaw" style="min-height: 220px"></textarea>
+        <button class="primary" type="button" id="btnSaveMcpProj">保存到磁盘</button>
+        <span id="mcpProjMsg"></span>
+      </section>
+
+      <section class="panel" id="p-mcp-global">
+        <h2>全局 MCP（~/.cursor/mcp.json）</h2>
+        <div id="mcpGlobCards"></div>
+        <div class="row">
+          <button class="ghost" type="button" id="btnMcpGlobAdd">添加服务器</button>
+          <button class="ghost" type="button" id="btnMcpGlobJson">从 JSON 同步到表单</button>
+          <button class="ghost" type="button" id="btnMcpGlobForm">从表单同步到 JSON</button>
+        </div>
+        <textarea id="mcpGlobRaw" style="min-height: 220px"></textarea>
+        <button class="primary" type="button" id="btnSaveMcpGlob">保存</button>
+        <span id="mcpGlobMsg"></span>
+      </section>
+
+      <section class="panel" id="p-skills-project">
+        <h2>项目 Skills</h2>
+        <div class="row">
+          <select id="skillProjSelect"></select>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>frontmatter name</label>
+            <input id="skillProjName" type="text" />
+          </div>
+          <div>
+            <label>description</label>
+            <input id="skillProjDesc" type="text" />
+          </div>
+        </div>
+        <label>SKILL.md 正文</label>
+        <textarea id="skillProjBody"></textarea>
+        <button class="primary" type="button" id="btnSaveSkillProj">保存</button>
+        <span id="skillProjMsg"></span>
+      </section>
+
+      <section class="panel" id="p-skills-global">
+        <h2>全局 Skills（~/.cursor/skills）</h2>
+        <div class="row">
+          <select id="skillGlobSelect"></select>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>name</label>
+            <input id="skillGlobName" type="text" />
+          </div>
+          <div>
+            <label>description</label>
+            <input id="skillGlobDesc" type="text" />
+          </div>
+        </div>
+        <textarea id="skillGlobBody"></textarea>
+        <button class="primary" type="button" id="btnSaveSkillGlob">保存</button>
+        <span id="skillGlobMsg"></span>
+      </section>
+
+      <section class="panel" id="p-settings">
+        <h2>Cursor 用户 settings.json</h2>
+        <p class="hint" id="settingsPath"></p>
+        <label>常用项（勾选 / 填写会写回下方 JSON）</label>
+        <div id="settingsQuick" class="card"></div>
+        <label>完整 JSON</label>
+        <textarea id="settingsJson" style="min-height: 320px"></textarea>
+        <button class="primary" type="button" id="btnSaveSettings">保存 settings.json</button>
+        <span id="settingsMsg"></span>
+      </section>
+
+      <section class="panel" id="p-permissions">
+        <h2>permissions.json</h2>
+        <p class="hint" id="permPath"></p>
+        <textarea id="permRaw" style="min-height: 260px"></textarea>
+        <button class="primary" type="button" id="btnSavePerm">保存</button>
+        <span id="permMsg"></span>
+      </section>
+
+      <section class="panel" id="p-agents">
+        <h2>AGENTS.md（仓库根）</h2>
+        <textarea id="agentsBody" style="min-height: 320px"></textarea>
+        <button class="primary" type="button" id="btnSaveAgents">保存</button>
+        <span id="agentsMsg"></span>
+      </section>
+
+      <section class="panel" id="p-builtin">
+        <h2>内置 skills-cursor（只读）</h2>
+        <p id="builtinHint" class="hint"></p>
+        <ul id="builtinList" class="compact"></ul>
+      </section>
+    </main>
+    <script>
+      const LS_ROOT = "cursor-dashboard-root-v1";
+      const tabs = [
+        ["overview", "总览"],
+        ["rules", "Rules"],
+        ["mcp-project", "MCP 项目"],
+        ["mcp-global", "MCP 全局"],
+        ["skills-project", "Skills 项目"],
+        ["skills-global", "Skills 全局"],
+        ["settings", "settings.json"],
+        ["permissions", "permissions"],
+        ["agents", "AGENTS.md"],
+        ["builtin", "内置 Skills"],
+      ];
+      let meta = {};
+      let overview = null;
+      let settingsObj = {};
+      let mcpProjRows = [];
+      let mcpGlobRows = [];
+
+      const CURSOR_QUICK_KEYS = [
+        { key: "cursor.cmdk.autoSelect", label: "Cmd-K 自动选中建议", type: "bool" },
+        { key: "cursor.composer.agentLoopOnLints", label: "Composer：lint 后自动循环", type: "bool" },
+        { key: "cursor.composer.shouldAllowCustomModes", label: "允许自定义模式", type: "bool" },
+        { key: "cursor.composer.shouldChimeAfterChatFinishes", label: "对话结束提示音", type: "bool" },
+        { key: "cursor.composer.usageSummaryDisplay", label: "用量摘要显示", type: "string" },
+        { key: "files.autoSave", label: "files.autoSave", type: "string" },
+        { key: "editor.formatOnSave", label: "保存时格式化", type: "bool" },
+      ];
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      async function api(path, opt = {}) {
+        const r = await fetch(path, opt);
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || r.statusText);
+        return j;
+      }
+
+      function setTab(id) {
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("on"));
+        const el = $("p-" + id);
+        if (el) el.classList.add("on");
+        document.querySelectorAll("nav button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tab === id);
+        });
+      }
+
+      function buildNav() {
+        const nav = $("nav");
+        nav.innerHTML = "";
+        for (const [id, label] of tabs) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = label;
+          b.dataset.tab = id;
+          b.addEventListener("click", () => setTab(id));
+          nav.appendChild(b);
+        }
+      }
+
+      function rootQ() {
+        const r = $("root").value.trim();
+        return r ? "?root=" + encodeURIComponent(r) : "";
+      }
+
+      async function loadMeta() {
+        meta = await api("/api/meta");
+      }
+
+      async function loadOverview() {
+        const r = $("root").value.trim();
+        if (!r) {
+          $("loadMsg").textContent = "请填写工作区根目录。";
+          return;
+        }
+        localStorage.setItem(LS_ROOT, r);
+        overview = await api("/api/overview?root=" + encodeURIComponent(r));
+        $("loadMsg").innerHTML =
+          '<span class="ok">已加载</span> <code>' +
+          overview.root +
+          "</code>";
+        $("overviewPre").textContent = JSON.stringify(
+          { meta, overview },
+          null,
+          2,
+        );
+        fillRuleSelect();
+        fillSkillSelects();
+        try {
+          await loadMcp("project");
+        } catch (e) {
+          $("mcpProjMsg").innerHTML =
+            '<span class="err">项目 MCP 解析失败：' + e.message + "</span>";
+        }
+        try {
+          await loadMcp("global");
+        } catch (e) {
+          $("mcpGlobMsg").innerHTML =
+            '<span class="err">全局 MCP 解析失败：' + e.message + "</span>";
+        }
+        try {
+          await loadSettingsPanel();
+        } catch (e) {
+          $("settingsMsg").innerHTML =
+            '<span class="err">读取 settings 失败：' + e.message + "</span>";
+        }
+        try {
+          await loadPermissions();
+        } catch (e) {
+          $("permMsg").innerHTML =
+            '<span class="err">读取 permissions 失败：' + e.message + "</span>";
+        }
+        await loadAgents();
+        await loadBuiltin();
+        if (overview.rules?.length) {
+          $("ruleSelect").value = overview.rules[0].file;
+          await loadRule();
+        }
+        if (overview.projectSkills?.length) {
+          $("skillProjSelect").value = overview.projectSkills[0].relDir;
+          await loadSkill("project");
+        }
+        if (overview.globalSkills?.length) {
+          $("skillGlobSelect").value = overview.globalSkills[0].relDir;
+          await loadSkill("global");
+        }
+      }
+
+      function fillRuleSelect() {
+        const sel = $("ruleSelect");
+        sel.innerHTML = "";
+        if (!overview?.rules?.length) {
+          const o = document.createElement("option");
+          o.value = "";
+          o.textContent = "（无 .mdc）";
+          sel.appendChild(o);
+          return;
+        }
+        for (const x of overview.rules) {
+          const o = document.createElement("option");
+          o.value = x.file;
+          o.textContent = x.file + " — " + (x.description || "").slice(0, 48);
+          sel.appendChild(o);
+        }
+      }
+
+      function fillSkillSelects() {
+        const sp = $("skillProjSelect");
+        sp.innerHTML = "";
+        for (const x of overview?.projectSkills || []) {
+          const o = document.createElement("option");
+          o.value = x.relDir;
+          o.textContent = x.relDir + " — " + (x.name || "");
+          sp.appendChild(o);
+        }
+        const sg = $("skillGlobSelect");
+        sg.innerHTML = "";
+        for (const x of overview?.globalSkills || []) {
+          const o = document.createElement("option");
+          o.value = x.relDir;
+          o.textContent = x.relDir + " — " + (x.name || "");
+          sg.appendChild(o);
+        }
+      }
+
+      function cfgToRow(id, cfg) {
+        const c = cfg && typeof cfg === "object" ? cfg : {};
+        const isRemote = typeof c.url === "string";
+        return {
+          id,
+          mode: isRemote ? "remote" : "stdio",
+          command: typeof c.command === "string" ? c.command : "",
+          argsText: Array.isArray(c.args) ? c.args.join("\n") : "",
+          envText: c.env
+            ? Object.entries(c.env)
+                .map(([k, v]) => k + "=" + String(v))
+                .join("\n")
+            : "",
+          url: typeof c.url === "string" ? c.url : "",
+          headersJson: c.headers ? JSON.stringify(c.headers, null, 2) : "",
+          authJson: c.auth ? JSON.stringify(c.auth, null, 2) : "",
+        };
+      }
+
+      function rowsFromDoc(text) {
+        const doc = JSON.parse(text || "{}");
+        const ms = doc.mcpServers && typeof doc.mcpServers === "object" ? doc.mcpServers : {};
+        return Object.keys(ms).map((k) => cfgToRow(k, ms[k]));
+      }
+
+      function docFromRows(rows) {
+        const o = {};
+        for (const r of rows) {
+          const id = String(r.id || "").trim();
+          if (!id) continue;
+          if (r.mode === "remote") {
+            const x = { url: r.url.trim() };
+            if (r.headersJson.trim())
+              x.headers = JSON.parse(r.headersJson);
+            if (r.authJson.trim()) x.auth = JSON.parse(r.authJson);
+            o[id] = x;
+          } else {
+            const x = { command: r.command.trim() };
+            const args = r.argsText
+              .split(/\n+/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            if (args.length) x.args = args;
+            const env = {};
+            for (const line of r.envText.split(/\n+/)) {
+              const t = line.trim();
+              if (!t || !t.includes("=")) continue;
+              const i = t.indexOf("=");
+              env[t.slice(0, i).trim()] = t.slice(i + 1).trim();
+            }
+            if (Object.keys(env).length) x.env = env;
+            o[id] = x;
+          }
+        }
+        return JSON.stringify({ mcpServers: o }, null, 2) + "\n";
+      }
+
+      function renderMcpCards(scope) {
+        const rows = scope === "project" ? mcpProjRows : mcpGlobRows;
+        const host = scope === "project" ? $("mcpProjCards") : $("mcpGlobCards");
+        host.innerHTML = "";
+        rows.forEach((row, idx) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML =
+            '<div class="row" style="justify-content:space-between">' +
+            "<strong>服务器</strong>" +
+            '<button type="button" class="ghost" data-del="' +
+            idx +
+            '">删除</button></div>' +
+            '<label>ID（JSON 里的 key）</label><input data-k="id" data-i="' +
+            idx +
+            '" />' +
+            '<label>模式</label><select data-k="mode" data-i="' +
+            idx +
+            '"><option value="stdio">stdio</option><option value="remote">remote (url)</option></select>' +
+            '<div data-stdio="' +
+            idx +
+            '"><label>command</label><input data-k="command" data-i="' +
+            idx +
+            '" />' +
+            '<label>args（每行一条）</label><textarea data-k="argsText" data-i="' +
+            idx +
+            '" style="min-height:72px"></textarea>' +
+            '<label>env（每行 KEY=VAL）</label><textarea data-k="envText" data-i="' +
+            idx +
+            '" style="min-height:56px"></textarea></div>' +
+            '<div data-remote="' +
+            idx +
+            '" style="display:none"><label>url</label><input data-k="url" data-i="' +
+            idx +
+            '" />' +
+            '<label>headers JSON</label><textarea data-k="headersJson" data-i="' +
+            idx +
+            '" style="min-height:56px"></textarea>' +
+            '<label>auth JSON</label><textarea data-k="authJson" data-i="' +
+            idx +
+            '" style="min-height:56px"></textarea></div>';
+          host.appendChild(card);
+          card.querySelector("[data-k=id]").value = row.id;
+          card.querySelector("[data-k=mode]").value = row.mode;
+          card.querySelector("[data-k=command]").value = row.command;
+          card.querySelector("[data-k=argsText]").value = row.argsText;
+          card.querySelector("[data-k=envText]").value = row.envText;
+          card.querySelector("[data-k=url]").value = row.url;
+          card.querySelector("[data-k=headersJson]").value = row.headersJson;
+          card.querySelector("[data-k=authJson]").value = row.authJson;
+          const syncVis = () => {
+            const m = card.querySelector("[data-k=mode]").value;
+            card.querySelector("[data-stdio=" + idx + "]").style.display =
+              m === "stdio" ? "block" : "none";
+            card.querySelector("[data-remote=" + idx + "]").style.display =
+              m === "remote" ? "block" : "none";
+          };
+          syncVis();
+          const modeEl = card.querySelector("[data-k=mode]");
+          modeEl.addEventListener("change", () => {
+            rows[idx].mode = modeEl.value;
+            syncVis();
+          });
+          card.querySelector("[data-del]").addEventListener("click", () => {
+            rows.splice(idx, 1);
+            renderMcpCards(scope);
+          });
+          card.querySelectorAll("[data-k]").forEach((el) => {
+            if (el === modeEl) return;
+            const ev = el.tagName === "SELECT" ? "change" : "input";
+            el.addEventListener(ev, () => {
+              const k = el.getAttribute("data-k");
+              const i = +el.getAttribute("data-i");
+              const tgt = scope === "project" ? mcpProjRows : mcpGlobRows;
+              tgt[i][k] =
+                el.type === "checkbox" ? el.checked : el.value;
+            });
+          });
+        });
+      }
+
+      async function loadMcp(scope) {
+        const path =
+          scope === "project"
+            ? "/api/mcp/project" + rootQ()
+            : "/api/mcp/global";
+        const data = await api(path);
+        const raw = data.raw || '{"mcpServers":{}}\n';
+        if (scope === "project") {
+          $("mcpProjRaw").value = raw;
+          $("mcpProjMsg").textContent = "";
+          mcpProjRows = rowsFromDoc(raw);
+          renderMcpCards("project");
+        } else {
+          $("mcpGlobRaw").value = raw;
+          $("mcpGlobMsg").textContent = "";
+          mcpGlobRows = rowsFromDoc(raw);
+          renderMcpCards("global");
+        }
+      }
+
+      function wireMcp(scope) {
+        const rawEl = scope === "project" ? $("mcpProjRaw") : $("mcpGlobRaw");
+        const rows = () => (scope === "project" ? mcpProjRows : mcpGlobRows);
+        const setRows = (r) => {
+          if (scope === "project") mcpProjRows = r;
+          else mcpGlobRows = r;
+        };
+        $(scope === "project" ? "btnMcpProjAdd" : "btnMcpGlobAdd").onclick =
+          () => {
+            rows().push({
+              id: "new-server",
+              mode: "stdio",
+              command: "",
+              argsText: "",
+              envText: "",
+              url: "",
+              headersJson: "",
+              authJson: "",
+            });
+            renderMcpCards(scope);
+          };
+        $(scope === "project" ? "btnMcpProjJson" : "btnMcpGlobJson").onclick =
+          () => {
+            try {
+              setRows(rowsFromDoc(rawEl.value));
+              renderMcpCards(scope);
+              (scope === "project" ? $("mcpProjMsg") : $("mcpGlobMsg")).textContent =
+                "已从 JSON 同步";
+            } catch (e) {
+              (scope === "project" ? $("mcpProjMsg") : $("mcpGlobMsg")).innerHTML =
+                '<span class="err">' + e.message + "</span>";
+            }
+          };
+        $(scope === "project" ? "btnMcpProjForm" : "btnMcpGlobForm").onclick =
+          () => {
+            try {
+              rawEl.value = docFromRows(rows());
+              (scope === "project" ? $("mcpProjMsg") : $("mcpGlobMsg")).textContent =
+                "已写回 JSON 草稿";
+            } catch (e) {
+              (scope === "project" ? $("mcpProjMsg") : $("mcpGlobMsg")).innerHTML =
+                '<span class="err">' + e.message + "</span>";
+            }
+          };
+        $(scope === "project" ? "btnSaveMcpProj" : "btnSaveMcpGlob").onclick =
+          async () => {
+            try {
+              rawEl.value = docFromRows(rows());
+              const path =
+                scope === "project"
+                  ? "/api/mcp/project" + rootQ()
+                  : "/api/mcp/global";
+              await api(path, {
+                method: "PUT",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ raw: rawEl.value }),
+              });
+              (scope === "project" ? $("mcpProjMsg") : $("mcpGlobMsg")).innerHTML =
+                '<span class="ok">已保存</span>';
+            } catch (e) {
+              (scope === "project" ? $("mcpProjMsg") : $("mcpGlobMsg")).innerHTML =
+                '<span class="err">' + e.message + "</span>";
+            }
+          };
+      }
+
+      async function loadRule() {
+        const f = $("ruleSelect").value;
+        if (!f || !overview) return;
+        const d = await api(
+          "/api/rules/" + encodeURIComponent(f) + rootQ(),
+        );
+        $("ruleDesc").value = d.description || "";
+        $("ruleGlobs").value = d.globs || "";
+        $("ruleAlways").checked = !!d.alwaysApply;
+        $("ruleBody").value = d.body || "";
+      }
+
+      async function loadSkill(which) {
+        const sel = which === "project" ? $("skillProjSelect") : $("skillGlobSelect");
+        const rel = sel.value;
+        if (!rel) return;
+        const rq = $("root").value.trim();
+        const q =
+          which === "project"
+            ? "/api/skills/project?relDir=" +
+              encodeURIComponent(rel) +
+              "&root=" +
+              encodeURIComponent(rq)
+            : "/api/skills/global?relDir=" + encodeURIComponent(rel);
+        const d = await api(q);
+        if (which === "project") {
+          $("skillProjName").value = d.name || "";
+          $("skillProjDesc").value = d.description || "";
+          $("skillProjBody").value = d.body || "";
+        } else {
+          $("skillGlobName").value = d.name || "";
+          $("skillGlobDesc").value = d.description || "";
+          $("skillGlobBody").value = d.body || "";
+        }
+      }
+
+      function renderQuickSettings() {
+        const box = $("settingsQuick");
+        box.innerHTML = "";
+        for (const it of CURSOR_QUICK_KEYS) {
+          const wrap = document.createElement("div");
+          wrap.style.marginBottom = "0.5rem";
+          if (it.type === "bool") {
+            const id = "q_" + it.key.replace(/\W/g, "_");
+            wrap.innerHTML =
+              '<label><input type="checkbox" id="' +
+              id +
+              '" data-key="' +
+              it.key +
+              '" /> ' +
+              it.label +
+              " <code>" +
+              it.key +
+              "</code></label>";
+            box.appendChild(wrap);
+            const cb = wrap.querySelector("input");
+            cb.checked = !!settingsObj[it.key];
+            cb.addEventListener("change", () => {
+              settingsObj[it.key] = cb.checked;
+              $("settingsJson").value = JSON.stringify(settingsObj, null, 4);
+            });
+          } else {
+            wrap.innerHTML =
+              "<label>" +
+              it.label +
+              ' <code style="font-size:0.75rem">' +
+              it.key +
+              "</code></label>" +
+              '<input type="text" data-string-key="' +
+              it.key +
+              '" />';
+            box.appendChild(wrap);
+            const inp = wrap.querySelector("input");
+            inp.value =
+              settingsObj[it.key] !== undefined && settingsObj[it.key] !== null
+                ? String(settingsObj[it.key])
+                : "";
+            inp.addEventListener("input", () => {
+              settingsObj[it.key] = inp.value;
+              $("settingsJson").value = JSON.stringify(settingsObj, null, 4);
+            });
+          }
+        }
+      }
+
+      async function loadSettingsPanel() {
+        const d = await api("/api/cursor-user-settings");
+        $("settingsPath").textContent = d.path + (d.exists ? "" : "（不存在，将新建）");
+        settingsObj = d.json && typeof d.json === "object" ? d.json : {};
+        $("settingsJson").value = JSON.stringify(settingsObj, null, 4);
+        renderQuickSettings();
+      }
+
+      async function loadPermissions() {
+        const d = await api("/api/permissions");
+        $("permPath").textContent = d.path;
+        $("permRaw").value = d.raw || "{}";
+      }
+
+      async function loadAgents() {
+        const d = await api("/api/agents" + rootQ());
+        $("agentsBody").value = d.content || "";
+      }
+
+      async function loadBuiltin() {
+        const d = await api("/api/builtin-skills");
+        $("builtinHint").textContent = d.hint || "";
+        const ul = $("builtinList");
+        ul.innerHTML = "";
+        for (const e of d.entries || []) {
+          const li = document.createElement("li");
+          li.textContent = e.dir;
+          ul.appendChild(li);
+        }
+      }
+
+      async function init() {
+        buildNav();
+        setTab("overview");
+        await loadMeta();
+        $("root").value = localStorage.getItem(LS_ROOT) || "";
+        $("btnLoad").onclick = () => loadOverview().catch((e) => {
+          $("loadMsg").innerHTML = '<span class="err">' + e.message + "</span>";
+        });
+        $("ruleSelect").onchange = () => loadRule().catch(console.error);
+        $("btnSaveRule").onclick = async () => {
+          $("ruleMsg").textContent = "";
+          try {
+            const f = $("ruleSelect").value;
+            await api("/api/rules/" + encodeURIComponent(f) + rootQ(), {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                description: $("ruleDesc").value,
+                globs: $("ruleGlobs").value,
+                alwaysApply: $("ruleAlways").checked,
+                body: $("ruleBody").value,
+              }),
+            });
+            $("ruleMsg").innerHTML = '<span class="ok">已保存</span>';
+            await loadOverview();
+          } catch (e) {
+            $("ruleMsg").innerHTML = '<span class="err">' + e.message + "</span>";
+          }
+        };
+        $("btnNewRule").onclick = async () => {
+          const name = prompt("新文件名（须以 .mdc 结尾）", "my-rule.mdc");
+          if (!name) return;
+          try {
+            await api("/api/rules" + rootQ(), {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ file: name }),
+            });
+            await loadOverview();
+            $("ruleSelect").value = name;
+            await loadRule();
+          } catch (e) {
+            alert(e.message);
+          }
+        };
+        wireMcp("project");
+        wireMcp("global");
+        $("skillProjSelect").onchange = () => loadSkill("project").catch(console.error);
+        $("skillGlobSelect").onchange = () => loadSkill("global").catch(console.error);
+        $("btnSaveSkillProj").onclick = async () => {
+          try {
+            const rel = $("skillProjSelect").value;
+            await api(
+              "/api/skills/project?relDir=" +
+                encodeURIComponent(rel) +
+                "&root=" +
+                encodeURIComponent($("root").value.trim()),
+              {
+                method: "PUT",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  relDir: rel,
+                  name: $("skillProjName").value,
+                  description: $("skillProjDesc").value,
+                  body: $("skillProjBody").value,
+                }),
+              },
+            );
+            $("skillProjMsg").innerHTML = '<span class="ok">已保存</span>';
+            await loadOverview();
+          } catch (e) {
+            $("skillProjMsg").innerHTML = '<span class="err">' + e.message + "</span>";
+          }
+        };
+        $("btnSaveSkillGlob").onclick = async () => {
+          try {
+            const rel = $("skillGlobSelect").value;
+            await api(
+              "/api/skills/global?relDir=" + encodeURIComponent(rel),
+              {
+                method: "PUT",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  relDir: rel,
+                  name: $("skillGlobName").value,
+                  description: $("skillGlobDesc").value,
+                  body: $("skillGlobBody").value,
+                }),
+              },
+            );
+            $("skillGlobMsg").innerHTML = '<span class="ok">已保存</span>';
+            await loadOverview();
+          } catch (e) {
+            $("skillGlobMsg").innerHTML = '<span class="err">' + e.message + "</span>";
+          }
+        };
+        $("settingsJson").addEventListener("change", () => {
+          try {
+            settingsObj = JSON.parse($("settingsJson").value || "{}");
+            renderQuickSettings();
+          } catch {
+            /* ignore */
+          }
+        });
+        $("btnSaveSettings").onclick = async () => {
+          try {
+            settingsObj = JSON.parse($("settingsJson").value || "{}");
+            await api("/api/cursor-user-settings", {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ json: settingsObj }),
+            });
+            $("settingsMsg").innerHTML = '<span class="ok">已保存</span>';
+          } catch (e) {
+            $("settingsMsg").innerHTML = '<span class="err">' + e.message + "</span>";
+          }
+        };
+        $("btnSavePerm").onclick = async () => {
+          try {
+            await api("/api/permissions", {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ raw: $("permRaw").value }),
+            });
+            $("permMsg").innerHTML = '<span class="ok">已保存</span>';
+          } catch (e) {
+            $("permMsg").innerHTML = '<span class="err">' + e.message + "</span>";
+          }
+        };
+        $("btnSaveAgents").onclick = async () => {
+          try {
+            await api("/api/agents" + rootQ(), {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ content: $("agentsBody").value }),
+            });
+            $("agentsMsg").innerHTML = '<span class="ok">已保存</span>';
+          } catch (e) {
+            $("agentsMsg").innerHTML = '<span class="err">' + e.message + "</span>";
+          }
+        };
+      }
+
+      init();
+    </script>
+  </body>
+</html>
